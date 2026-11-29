@@ -3,6 +3,8 @@ import json
 import argparse
 import time
 from datetime import datetime, timezone
+from confluent_kafka import Producer
+
 SUBSET = "FD001"
 
 df = pl.read_csv('data/cmapss/train_FD001.txt',separator = ' ', has_header=False)
@@ -30,11 +32,20 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--rate", type=float, default=2.0, help="mensajes por segundo")
     args = parser.parse_args()
+    producer = Producer({"bootstrap.servers": "localhost:19092"})
+    try:
+        for row in df.iter_rows(named=True):
+            event = row_to_event(row)
+            producer.produce("sensor-readings", key=event["machine_id"], value=json.dumps(event))
+            producer.poll(0)
+            print(event["machine_id"])
+            time.sleep(1 / args.rate)
 
-    for row in df.iter_rows(named=True):
-        event = row_to_event(row)
-        print(json.dumps(event))
-        time.sleep(1 / args.rate)
+    except KeyboardInterrupt:
+        pass
+
+    finally:
+        producer.flush()
 
 if __name__ == "__main__":
     main()
