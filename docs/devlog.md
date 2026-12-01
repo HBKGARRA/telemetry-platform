@@ -2,3 +2,11 @@
 - Done: producer reads train_FD001 with Polars (the file has two empty trailing columns I had to drop), builds one JSON event per row with `row_to_event`, and prints them at a configurable rate (`--rate`, using argparse and sleep).
 - Hard part: understanding the argparse + main flow, and realising the dataset is ordered engine by engine, not by time.
 - Decision: events are emitted sorted by cycle and then by engine so it looks like a fleet running at once, and `event_time` is the real send time so latency can be measured later.
+## 2026-11-29 (plan: Tue 1 Dec) — Redpanda and Kafka producer
+- Done: Redpanda and Redpanda Console running with Docker Compose (`ingestion/docker-compose.yml`), topic `sensor-readings` created, and the producer now sends each event to it with `confluent-kafka`, keyed by `machine_id`.
+- Hard part: Docker was new to me. My first `docker compose up` failed because I ran it from a folder without the compose file, and I had to understand why the broker has an internal and an external address.
+- Decision: the producer connects through the external address (`localhost:19092`), and `producer.flush()` goes in a `finally` block so no message is lost when I stop it with Ctrl+C. Rerunning the producer appends duplicates to the topic, so I will deduplicate in dbt.
+## 2026-12-01 (plan: Wed 2 Dec) — Robust producer
+- Done: producer settings (topic, broker, data path, rate) now come from `.env` with defaults, and the CLI `--rate` overrides the `.env` value. I replaced the prints with `logging` (one line every 1000 messages), added a delivery callback, a `--loop` flag for endless replays, and a pytest unit test for `row_to_event`.
+- Hard part: understanding why `.env` exists and how `load_dotenv()` and `os.getenv` fit together (values always arrive as text, so `RATE` needs `float()`). I also learned that `produce()` only queues the message, so with the broker down errors are not instant.
+- Decision: priority is CLI, then `.env`, then the default in the code. I set `message.timeout.ms=5000` so a dead broker shows errors in seconds instead of five minutes, and the producer is created once before the loop. In loop mode the same `machine_id`/`cycle` repeats with a new `event_time`, so I will deduplicate in dbt.
