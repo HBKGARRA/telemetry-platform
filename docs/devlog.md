@@ -14,3 +14,7 @@
 - Done: `weather_loader.py` calls the Open-Meteo forecast API for 5 cities (one request per city and day) and saves the raw JSON as `city=<city>/date=<day>/weather.json`, adding `city` and `fetched_at`. It retries up to 3 times with growing waits, and `--days` and the output folder are configurable.
 - Hard part: realising that `requests.get` returns a Response object (the JSON is inside `.json()`), and understanding Hive-style partitions as just folder names that carry the city and date. Also bugs in the retry loop: the last-attempt check and the wait formula.
 - Decision: keep the raw API response (Bronze) and flatten it later in dbt, ask for UTC hours (no timezone parameter) to match `event_time`, and overwrite the same file on rerun so the loader is idempotent.
+## 2026-12-05 (plan: Fri 4 Dec) — Azure Blob upload
+- Done: Created Azure storage account and private container in Canada Central; weather loader now uploads partitioned files (city=/date=) with --upload.
+- Hard part: Azure for Students region policy limited the allowed regions, and the storage account name was already taken; also an inverted if/else made the upload block fail without the flag.
+- Decision: Canada Central because it is the closest Azure region both allowed by my subscription and supported by Snowflake; uploads overwrite blobs, so reruns are idempotent.
