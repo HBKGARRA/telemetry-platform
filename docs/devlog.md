@@ -18,3 +18,7 @@
 - Done: Created Azure storage account and private container in Canada Central; weather loader now uploads partitioned files (city=/date=) with --upload.
 - Hard part: Azure for Students region policy limited the allowed regions, and the storage account name was already taken; also an inverted if/else made the upload block fail without the flag.
 - Decision: Canada Central because it is the closest Azure region both allowed by my subscription and supported by Snowflake; uploads overwrite blobs, so reruns are idempotent.
+## 2026-12-07 (plan: Mon 7 Dec) — Snowflake infrastructure design
+- Done: Wrote the Snowflake setup scripts (roles, warehouses with resource monitors, database and schemas with privileges) and the architecture diagram v1; nothing executed yet.
+- Hard part: Resource monitor syntax and the privilege model (USAGE on database and schema, future grants), plus several copy-paste mistakes in the scripts.
+- Decision: One TELEMETRY database with BRONZE/SILVER/GOLD schemas (easy to clone for dev and CI), one XS warehouse and one low-quota monitor per workload, and TELEMETRY_ADMIN as owner granted to SYSADMIN.
