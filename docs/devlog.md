@@ -22,7 +22,7 @@
 - Done: Wrote the Snowflake setup scripts (roles, warehouses with resource monitors, database and schemas with privileges) and the architecture diagram v1; nothing executed yet.
 - Hard part: Resource monitor syntax and the privilege model (USAGE on database and schema, future grants), plus several copy-paste mistakes in the scripts.
 - Decision: One TELEMETRY database with BRONZE/SILVER/GOLD schemas (easy to clone for dev and CI), one XS warehouse and one low-quota monitor per workload, and TELEMETRY_ADMIN as owner granted to SYSADMIN.
-## 2026-12-08 (plan: holiday, work pulled forward) — Keys, GitHub scope and seeds
-- Done: Generated the RSA key pair for the Snowflake service user (kept outside the repo, *.p8 and *.pem gitignored), fixed the GitHub workflow scope so CI files can be pushed, created the plants and machines seeds, and checked the Snowflake privilege script against the docs.
-- Hard part: The Entra ID page was blocked for my student tenant, so I found the tenant ID another way; also ran the first commands in cmd instead of PowerShell.
-- Decision: 20 engines per plant in contiguous blocks, documented as a modeling decision rather than real data; create the Snowflake trial on 9 Dec to keep the full 30 days.
+## 2026-12-08 (plan: holiday, work pulled forward) — Keys, seeds and Snowflake scripts
+- Done: Generated the RSA key pair for the Snowflake service user (kept outside the repo, *.p8 and *.pem gitignored), fixed the GitHub workflow scope so CI files can be pushed, created the plants and machines seeds, and wrote the Snowflake scripts for the dbt service user (key-pair auth) and the Azure storage integration with its external stage, checking them against the docs.
+- Hard part: The Entra ID page was blocked for my student tenant, so I found the tenant ID another way; the storage integration also needs a consent step in Azure that a university tenant may block, so I documented a SAS-token fallback.
+- Decision: 20 engines per plant in contiguous blocks (a modeling decision, not real data), one service user per workload, and creating the Snowflake trial on 9 Dec to keep the full 30 days.
