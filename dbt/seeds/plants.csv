@@ -1,0 +1,6 @@
+plant_id,plant_name,city,latitude,longitude
+P01,Planta Madrid,madrid,40.4168,-3.7038
+P02,Planta Barcelona,barcelona,41.3874, 2.1686
+P03,Planta Sevilla,sevilla,37.3891, -5.9845
+P04,Planta Valencia,valencia,39.4699, -0.3763
+P05,Planta Bilbao,bilbao,43.2630, -2.9350

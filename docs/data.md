@@ -29,3 +29,19 @@ One event = one row of the dataset, sent as JSON.
   system; it is derived later in dbt (last cycle of the engine minus current cycle).
 - Plant and location of each machine are not in the event. They come from a seed
   table in dbt (machine-to-plant assignment is a modelling decision).
+
+## Plants and machine assignment (seeds)
+
+The C-MAPSS dataset contains no information about where each engine is located, so
+the link between engines and plants is a **modeling decision, not real data**.
+
+- `dbt/seeds/plants.csv`: 5 plants, one per city (Madrid, Barcelona, Sevilla, Valencia,
+  Bilbao), with the coordinates used to request weather from Open-Meteo. The `city`
+  column matches the `city=` partition of the weather files, so both can be joined directly.
+- `dbt/seeds/machines.csv`: the 100 engines of subset FD001 (`FD001-0001` to `FD001-0100`),
+  assigned to plants in contiguous blocks of 20 (engines 1-20 to P01, 21-40 to P02, and
+  so on). The `machine_id` has the same format as in the streamed events.
+
+Consequence: the weather data is used as context (enrichment) for each plant. Because the
+engines are simulated and their location is arbitrary, any relationship between weather
+and engine degradation in this project is illustrative, not causal.
