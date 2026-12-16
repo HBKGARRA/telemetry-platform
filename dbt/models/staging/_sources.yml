@@ -1,0 +1,12 @@
+version: 2
+
+sources:
+  - name: bronze
+    database: TELEMETRY
+    schema: BRONZE
+    tables:
+      - name: weather_raw
+        loaded_at_field: LOADED_AT
+        freshness:
+          warn_after: {count: 24, period: hour}
+          error_after: {count: 72, period: hour}

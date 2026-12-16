@@ -1,0 +1,17 @@
+name: 'telemetry'
+version: '1.0.0'
+profile: 'telemetry'
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+analysis-paths: ["analyses"]
+snapshot-paths: ["snapshots"]
+
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  telemetry:
+    staging:
+      +materialized: view
