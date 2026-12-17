@@ -1,0 +1,29 @@
+version: 2
+
+seeds:
+  - name: plants
+    columns:
+      - name: plant_id
+        data_tests:
+          - not_null
+          - unique
+
+      - name: city
+        data_tests:
+          - not_null
+          - unique
+
+  - name: machines
+    columns:
+      - name: machine_id
+        data_tests:
+          - not_null
+          - unique
+
+      - name: plant_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('plants')
+                field: plant_id

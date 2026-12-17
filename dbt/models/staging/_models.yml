@@ -1,0 +1,14 @@
+version: 2
+
+models:
+  - name: stg_weather
+    columns:
+      - name: city
+        data_tests:
+          - not_null
+
+          - relationships:
+              arguments:
+                to: ref('plants')
+                field: city
+      
