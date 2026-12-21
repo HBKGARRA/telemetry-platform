@@ -238,3 +238,4 @@ dbt/logs/
 
 # Datos locales (el dataset se descarga, no se sube)
 data/
+ingestion/connect/secrets/

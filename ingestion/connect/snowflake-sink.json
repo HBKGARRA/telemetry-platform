@@ -1,0 +1,19 @@
+{
+  "name": "snowflake-telemetry-sink",
+  "config": {
+    "connector.class": "com.snowflake.kafka.connector.SnowflakeStreamingSinkConnector",
+    "tasks.max": "1",
+    "topics": "sensor-readings",
+    "snowflake.topic2table.map": "sensor-readings:READINGS_RAW",
+    "snowflake.url.name": "BUXEDLF-KP07368.snowflakecomputing.com:443",
+    "snowflake.user.name": "TELEMETRY_KAFKA_SVC",
+    "snowflake.role.name": "TELEMETRY_KAFKA",
+    "snowflake.database.name": "TELEMETRY",
+    "snowflake.schema.name": "BRONZE",
+    "snowflake.private.key": "${file:/secrets/snowflake.properties:private_key}",
+    "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+    "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "value.converter.schemas.enable": "false",
+    "snowflake.streaming.validate.compatibility.with.classic": "false"
+  }
+}
