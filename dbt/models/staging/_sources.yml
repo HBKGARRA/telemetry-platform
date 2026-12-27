@@ -10,3 +10,9 @@ sources:
         freshness:
           warn_after: {count: 24, period: hour}
           error_after: {count: 72, period: hour}
+
+      - name: readings_raw
+        loaded_at_field: "to_timestamp_ntz(record_metadata:SnowflakeConnectorPushTime::number, 3)"
+        freshness:
+          warn_after: {count: 1, period: hour}
+          error_after: {count: 24, period: hour}

@@ -6,9 +6,21 @@ models:
       - name: city
         data_tests:
           - not_null
-
           - relationships:
               arguments:
                 to: ref('plants')
                 field: city
-      
+
+  - name: stg_readings
+    columns:
+      - name: reading_id
+        data_tests:
+          - not_null
+          - unique
+      - name: machine_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('machines')
+                field: machine_id
