@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: int_readings_windows
+    description: >
+      Sensor readings per machine with a rolling mean over the last 5 readings
+      and the delta versus the previous reading, for a selected set of sensors.
+      Incremental model with a 10-minute lookback so windows stay correct
+      across runs.
+    columns:
+      - name: reading_id
+        description: Unique key of the reading (topic-partition-offset).
+        data_tests:
+          - not_null
+          - unique
+      - name: machine_id
+        description: Machine that produced the reading.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('machines')
+                field: machine_id
+      - name: s2_avg_5
+        description: Mean of the last 5 readings of sensor s2 for the same machine.
+        data_tests:
+          - not_null
