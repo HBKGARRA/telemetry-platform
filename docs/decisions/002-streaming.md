@@ -1,0 +1,18 @@
+# 002 — Ingestion methods for streaming and batch data
+- **Context:** The platform has two sources with different needs. Sensor readings arrive continuously (2 messages/s in the demo) and should be queryable within seconds. Weather files arrive as JSON on Azure Blob a few times a day and do not need real-time loading.
+- **Decision:**
+  - Sensor readings: Kafka Connect with the Snowflake Kafka connector v4 (Snowpipe Streaming) writing to `BRONZE.READINGS_RAW`, using a dedicated key-pair service user and role.
+  - Weather files: a Snowpipe (`WEATHER_PIPE`, `AUTO_INGEST = FALSE`) triggered through the REST API. The hourly task (`LOAD_WEATHER_TASK`) stays suspended as a documented fallback, so the same files are never loaded twice.
+- **Why:**
+  - Streaming: the newest visible row is 3.5-7.0 s old end to end, and only about 57 ms pass between Kafka and the connector (see `docs/metrics.md`). There are no intermediate files to manage, and pausing the connector under load lost and duplicated nothing.
+  - Weather: the pipe is serverless, needs no warehouse, and loaded a new file in under a minute in a manual test.
+- **Alternatives considered:**
+  - Plan B for streaming: the producer writes files to a stage and Snowpipe ingests them. Simpler to run, but latency depends on file size and batching, so it would typically be tens of seconds or more instead of seconds. It was not needed because the connector worked.
+  - Snowpipe with auto-ingest on Azure events: blocked, because the notification integration needs consent from a UC3M tenant administrator.
+  - Hourly task with `COPY INTO`: works without events and is kept as the fallback, but it uses a warehouse (about 0.8 credits/day when hourly) and only loads when it runs.
+- **Consequences:**
+  - Pipe and connector ingestion are serverless, so the resource monitor does not cover them; their cost has to be watched separately in the usage views.
+  - A pipe remembers files by path for 14 days, so a file re-uploaded with the same name is not loaded again. The weather loader overwrites files, so updated forecasts would need unique file names; `stg_weather` already deduplicates by city and hour.
+  - The weather loader does not call the pipe yet (it would use `snowflake-ingest` and a key-pair user). Until it does, new files are loaded with `ALTER PIPE ... REFRESH`.
+  - Snowpipe and `COPY INTO` keep separate load histories, so a file loaded by one can be loaded again by the other. Only one of them should be active on the same stage.
+  - Kafka Connect runs on a laptop while the account is in Azure Canada Central, so the measured latency includes that distance; Snowflake recommends running Connect in the same cloud region.
