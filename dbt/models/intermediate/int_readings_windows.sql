@@ -26,11 +26,7 @@ windowed as (
     select
         *,
         {% for s in sensors %}
-        avg({{ s }}) over (
-            partition by machine_id
-            order by event_time
-            rows between 4 preceding and current row
-        ) as {{ s }}_avg_5,
+        {{ rolling_avg(s, 'machine_id', 'event_time') }} as {{ s }}_avg_5,
         {{ s }} - lag({{ s }}) over (
             partition by machine_id
             order by event_time
@@ -45,3 +41,4 @@ select * from windowed
 {% if is_incremental() %}
 where event_time > (select max(event_time) from {{ this }})
 {% endif %}
+

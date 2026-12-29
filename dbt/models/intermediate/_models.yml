@@ -25,3 +25,29 @@ models:
         description: Mean of the last 5 readings of sensor s2 for the same machine.
         data_tests:
           - not_null
+
+  - name: int_readings_enriched
+    description: >
+      Readings with rolling-window features, enriched with the plant of each
+      machine and the hourly weather of the plant's city. Weather columns are
+      null when no weather file covers that hour.
+    columns:
+      - name: reading_id
+        description: Unique key of the reading. Must stay unique after the joins.
+        data_tests:
+          - not_null
+          - unique
+      - name: plant_id
+        description: Plant where the machine is installed (from the machines seed).
+        data_tests:
+          - not_null
+      - name: city
+        description: City of the plant, used to join the weather.
+        data_tests:
+          - not_null
+      - name: temperature_c
+        description: Hourly temperature at the plant city, in Celsius.
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
