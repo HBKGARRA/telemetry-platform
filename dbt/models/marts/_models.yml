@@ -1,0 +1,53 @@
+version: 2
+
+models:
+  - name: mart_machine_health
+    description: "One row per machine with activity counters, sensor averages and drift (last minus first reading)."
+    columns:
+      - name: machine_id
+        description: "Machine identifier, one row per machine."
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('machines')
+                field: machine_id
+      - name: plant_id
+        description: "Plant where the machine is installed."
+        data_tests:
+          - not_null
+      - name: readings_count
+        description: "Number of readings received from the machine."
+        data_tests:
+          - not_null
+      - name: s2_avg
+        description: "Mean of sensor s2 over all readings."
+        data_tests:
+          - not_null
+
+  - name: mart_plant_kpis
+    description: "Hourly KPIs per plant: activity, sensor means and weather."
+    columns:
+      - name: plant_hour_id
+        description: "Plant id plus hour, one row each."
+        data_tests:
+          - not_null
+          - unique
+      - name: plant_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('plants')
+                field: plant_id
+      - name: active_machines
+        description: "Machines that sent readings in that hour."
+        data_tests:
+          - not_null
+      - name: temperature_c
+        description: "Null when there is no weather for that hour."
+        data_tests:
+          - not_null:
+              config:
+                severity: warn

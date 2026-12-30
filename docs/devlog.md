@@ -87,3 +87,22 @@
 - Done: added `int_readings_enriched` (view): readings with rolling features joined to the plant (machines and plants seeds) and to the hourly weather of the plant's city, all with left joins and no extra rows. Wrote my first macro, `rolling_avg`, and moved the rolling mean of `int_readings_windows` into it; the results are identical. Added model tests (`dbt build`: 11 pass, 1 warn).
 - Hard part: the new model block in `_models.yml` was indented one level too deep, so dbt attached its tests to the wrong model, and then partial parsing kept the old structure after I fixed it. Running with `--no-partial-parse` forced a clean parse.
 - Decision: join weather on city plus `date_trunc('hour', event_time)` (both UTC; Open-Meteo returns UTC by default). Weather only covers 28 Dec for the readings, so the `temperature_c` not_null test is a warning on purpose and the gap is documented. Weather for the next days must be loaded before the demo.
+
+## 2026-12-30 (plan: Wed 30 Dec + Thu 31 Dec) — Gold marts, dbt docs and dev clone
+
+**Done**
+- Loaded 10 days of weather forecast through the Azure + Snowpipe REST path; `STG_WEATHER` now covers the 5 cities until 8 Jan.
+- Built `mart_machine_health` (one row per machine: reading counts, sensor means, drift) and `mart_plant_kpis` (one row per plant and hour, with weather).
+- Added a `generate_schema_name` macro so `+schema: gold` writes to `TELEMETRY.GOLD` instead of `SILVER_GOLD`.
+- 12 tests on the marts (unique, not_null, relationships); both `dbt build` runs green, 1 intentional warning.
+- Generated dbt docs and saved the lineage graph to `docs/img/lineage.png`.
+- Created `TELEMETRY_DEV` as a zero-copy clone of `TELEMETRY` (1189 readings, same as the source).
+
+**Hard part**
+- `ALTER PIPE ... REFRESH` failed with "Table WEATHER_RAW does not exist". The pipe DDL uses unqualified names, so the session needs `USE SCHEMA TELEMETRY.BRONZE` first.
+- `TELEMETRY_LOADER` cannot read `SILVER`, so checks on `STG_WEATHER` run as `TELEMETRY_TRANSFORMER`.
+
+**Decision**
+- Marts grain: machine for health, plant + hour for KPIs.
+- `temperature_c` test stays at `severity: warn`: weather only exists for some days, so older readings have nulls.
+- The cloned pipe stays stopped and the cloned task suspended; the dev clone is a snapshot for CI, not a live copy.
