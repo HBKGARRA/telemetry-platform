@@ -51,3 +51,32 @@ models:
           - not_null:
               config:
                 severity: warn
+
+  - name: machine_latest_state
+    description: "Dynamic table with the latest reading of each machine."
+    columns:
+      - name: machine_id
+        data_tests:
+          - not_null
+          - unique
+
+  - name: mart_anomalies
+    description: "Readings where a sensor is more than 3 standard deviations from the machine's own baseline (first 30 cycles)."
+    columns:
+      - name: machine_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('machines')
+                field: machine_id
+      - name: max_abs_z
+        description: "Largest absolute z-score across the monitored sensors."
+        data_tests:
+          - not_null
+      - name: severity
+        description: "warning above 3, high above 5, critical above 8."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['warning', 'high', 'critical']

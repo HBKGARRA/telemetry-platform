@@ -14,7 +14,7 @@ max(cycle) as max_cycle,
 --sensors median and derv
 {% for s in sensors %}
 avg({{ s }}) as {{ s }}_avg,
-max_by({{ s }}, event_time) - min_by({{ s }}, event_time) as {{ s }}_drift{{ "," if not loop.last }}
+max_by({{ s }}, cycle) - min_by({{ s }}, cycle) as {{ s }}_drift{{ "," if not loop.last }}
 {% endfor %}
 
 from {{ ref('int_readings_enriched') }}

@@ -106,3 +106,23 @@
 - Marts grain: machine for health, plant + hour for KPIs.
 - `temperature_c` test stays at `severity: warn`: weather only exists for some days, so older readings have nulls.
 - The cloned pipe stays stopped and the cloned task suspended. The dev clone is a snapshot for CI, not a live copy.
+
+## 2026-12-31 (plan: Thu 31 Dec) - CI, dynamic table and anomaly detection
+
+**Done**
+- Added a GitHub Actions workflow that runs `dbt build` against the `TELEMETRY_DEV` clone with key-pair auth. The key comes from a repository secret and is written to a temp file at run time. The workflow is green.
+- Pointed the sources at `{{ target.database }}` so CI reads the clone and local runs still read production.
+- Filled Bronze with a fast producer run (42,714 readings, 100 machines, max cycle 362). Full `dbt build` passed with 2 intentional warnings.
+- Built `machine_latest_state` as a dynamic table with a 1 minute target lag. With the producer running, `MAX(event_time)` advanced on its own with no dbt run in between.
+- Built `mart_anomalies`: z-score per sensor against the machine's own baseline (first 30 cycles), flagged above 3 and graded as warning, high or critical (above 3, 5 and 8).
+
+**Hard part**
+- The producer replays the dataset in a loop, so every machine repeats its life cycle and values per `cycle` are identical across laps. Drift ordered by `event_time` came out near zero. Ordering by `cycle` fixed it.
+- The dynamic table needs change tracking on the Bronze table, and only the table owner can enable it. The first query failed until I did that.
+- The first anomaly version flagged 10 machines at cycles 7 to 12, inside their own baseline window. Scoring only from cycle 31 removed 36 false alarms.
+
+**Decision**
+- CI runs on a zero-copy clone, never on production.
+- Latest state is a dynamic table and not an incremental model, because it refreshes by itself with no scheduler. The cost is the change tracking requirement.
+- Thresholds taken from the observed distribution: 7,883 readings above 3, 3,669 above 5, 1,061 above 8. On average the first alert fires at 27% of a machine's life.
+- Known limit: a single reading above 3 can still be noise. Requiring a few consecutive cycles would fix it.

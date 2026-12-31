@@ -128,8 +128,17 @@ Each major choice has its own record in [docs/decisions](docs/decisions).
   loops over the dataset.
 - **Incremental windows.** `int_readings_windows` only processes new rows and
   reads a 10-minute lookback so rolling means and deltas have context.
-- **Dev clone.** `TELEMETRY_DEV` is a zero-copy clone used to test changes
-  without touching the main database.
+- **Dev clone and CI.** `TELEMETRY_DEV` is a zero-copy clone used to test
+  changes without touching the main database. GitHub Actions runs `dbt build`
+  against it on every pull request, with key-pair auth and the key stored as a
+  repository secret.
+- **Latest state as a Dynamic Table.** `machine_latest_state` keeps the newest
+  reading of each machine with a 1 minute target lag, so it refreshes by itself
+  with no scheduler. It needs change tracking on the Bronze table.
+- **Anomalies against each machine's own baseline.** `mart_anomalies` scores
+  every sensor with a z-score against the machine's first 30 cycles and only
+  scores later cycles, so a reading is never compared with a baseline that
+  contains it. Severity is warning above 3, high above 5 and critical above 8.
 
 ## Results
 | Metric | Value |
@@ -138,7 +147,9 @@ Each major choice has its own record in [docs/decisions](docs/decisions).
 | Kafka to connector lag | median 57 ms, p95 71 ms |
 | Age of the newest visible row | 3.5 to 7.0 s |
 | Connector paused for about 14 s | 0 rows lost, 0 duplicated |
-| dbt project | 6 models, 2 seeds, 36 tests |
+| dbt project | 8 models, 2 seeds, 42 tests |
+| Latest state refresh | Dynamic Table with 1 minute target lag, no dbt run needed |
+| Anomaly detector | 7,883 flagged readings, 1,061 of them critical. First alert fires on average at 27% of a machine's life |
 
 Measurement method and caveats are in [docs/metrics.md](docs/metrics.md).
 
@@ -156,10 +167,15 @@ Limitations:
   `ALTER PIPE ... REFRESH`. Snowpipe auto-ingest was blocked by tenant consent.
 - With the producer in loop mode, the first reading of each lap is compared
   against the end of the previous lap.
-- The volume is small (about 100 machines and a few early cycles each), so
-  sensor drift is not very informative yet.
+- The producer replays the dataset in a loop, so each machine lives its life
+  cycle several times. Sensor drift is computed by cycle, not by time, to keep
+  the laps from mixing.
+- The anomaly detector flags single readings. A reading above 3 standard
+  deviations can still be noise, so requiring a few consecutive cycles would
+  cut false alarms. The 3, 5 and 8 thresholds come from the observed
+  distribution and are not tuned against real failures.
 
-Next steps: CI with GitHub Actions on the dev clone, a Dynamic Table with the
-latest state per machine, anomaly alerts, and a Streamlit app in Snowflake. In
-production I would also run Kafka Connect in the same cloud region, add an
-orchestrator, and keep secrets in a secrets manager.
+Next steps: a Streamlit app in Snowflake on top of the Gold layer, and
+persistence rules for the anomaly detector. In production I would also run
+Kafka Connect in the same cloud region, add an orchestrator, use a dedicated
+CI role limited to the dev database, and keep secrets in a secrets manager.
