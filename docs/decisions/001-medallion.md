@@ -1,4 +1,4 @@
-# 001 — Medallion architecture
+# 001: Medallion architecture
 - **Context:** The platform ingests raw sensor streams and batch weather data that need to be cleaned, enriched and exposed to analytics with clear ownership per stage.
 - **Decision:** Organise data in three layers: Bronze (raw, as ingested), Silver (cleaned, typed, enriched) and Gold (business-ready marts), as schemas BRONZE, SILVER and GOLD in one Snowflake database.
 - **Why:** Raw data is kept untouched so any transformation can be replayed, and each layer has a single responsibility, which makes testing and debugging easier.

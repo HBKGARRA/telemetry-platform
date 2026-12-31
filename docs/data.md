@@ -2,7 +2,7 @@
 
 ## Source dataset
 NASA C-MAPSS turbofan engine degradation simulation (NASA Prognostics Data
-Repository; Saxena & Goebel, 2008). It is **simulated** data, not real aircraft.
+Repository, Saxena & Goebel, 2008). It is **simulated** data, not real aircraft.
 Each engine starts healthy and degrades flight after flight until it fails.
 
 - Files used: `train_FD001.txt` (100 engines run to failure, ~20.6k rows).
@@ -26,7 +26,7 @@ One event = one row of the dataset, sent as JSON.
 
 ## Notes
 - Remaining useful life (RUL) is not part of the event. It is not known in a real
-  system; it is derived later in dbt (last cycle of the engine minus current cycle).
+  system. It is derived later in dbt (last cycle of the engine minus current cycle).
 - Plant and location of each machine are not in the event. They come from a seed
   table in dbt (machine-to-plant assignment is a modelling decision).
 

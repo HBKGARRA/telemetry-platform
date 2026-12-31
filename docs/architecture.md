@@ -15,7 +15,7 @@ flowchart LR
         R[Redpanda<br/>Kafka topic]
         K[Kafka connector<br/>Snowpipe Streaming]
         AZ[Azure Blob<br/>container weather]
-        SP[Snowpipe<br/>auto-ingest]
+        SP[Snowpipe<br/>REST API]
     end
 
     subgraph Snowflake[Snowflake - database TELEMETRY]
@@ -52,5 +52,7 @@ One XSMALL warehouse per workload (`LOADING_WH`, `TRANSFORM_WH`, `ANALYTICS_WH`)
 each with a short auto-suspend and its own resource monitor.
 
 ## Status
-v1 design. The SQL in `infra/snowflake/` is written but not yet executed.
-Azure resources (Canada Central) already exist; Snowflake is created on 9 Dec.
+Implemented through the Gold layer: streaming ingestion (Kafka connector with
+Snowpipe Streaming), batch weather ingestion (Azure Blob + Snowpipe REST), dbt
+models with tests, and a zero-copy dev clone (`TELEMETRY_DEV`). Dynamic Tables,
+anomaly alerts and the Streamlit app are next.

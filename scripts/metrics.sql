@@ -13,7 +13,7 @@ SET pause_start = '2026-12-27 22:29:50';
 
 -- 1) Throughput and Kafka -> connector lag, before vs. after the pause.
 --    loaded_at is the connector push time, so rows produced during the pause
---    include the paused time in their lag; that is why the two phases are split.
+--    include the paused time in their lag. That is why the two phases are split.
 SELECT
   CASE WHEN event_time < TO_TIMESTAMP_NTZ($pause_start)
        THEN '1_before_pause'

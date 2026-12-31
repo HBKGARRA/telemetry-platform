@@ -6,10 +6,39 @@ machines, built on Snowflake, dbt and Kafka with a medallion architecture.
 > Status: work in progress (started Nov 2026).
 
 ## Problem
-<!-- 3-4 lines: what problem this solves and who would use it. -->
+Industrial machines emit sensor readings continuously, but raw readings do not
+tell an operator which machine is degrading or how each plant is doing. This
+project simulates that case: NASA turbofan telemetry is replayed as a live
+stream and combined with hourly weather per plant. The platform ingests both
+sources, models them in layers with dbt, and serves machine health and plant
+KPIs ready for dashboards and alerts.
 
 ## Architecture
-<!-- Insert docs/architecture.png once it exists. -->
+```mermaid
+flowchart LR
+    subgraph Sources
+        P[Producer<br/>C-MAPSS replay]
+        W[Weather loader<br/>Open-Meteo API]
+    end
+
+    subgraph Ingestion
+        R[Redpanda<br/>Kafka topic]
+        K[Kafka connector<br/>Snowpipe Streaming]
+        AZ[Azure Blob<br/>container weather]
+        SP[Snowpipe<br/>REST API]
+    end
+
+    subgraph Snowflake[Snowflake - database TELEMETRY]
+        B[(BRONZE<br/>raw)]
+        S[(SILVER<br/>staging and intermediate)]
+        G[(GOLD<br/>marts)]
+    end
+
+    P --> R --> K --> B
+    W --> AZ --> SP --> B
+    B -- dbt --> S -- dbt --> G
+    G --> ST[Streamlit in Snowflake]
+```
 
 Medallion layers:
 
@@ -18,6 +47,12 @@ Medallion layers:
 | Bronze | BRONZE           | (sources)                   | Raw data exactly as ingested    |
 | Silver | SILVER           | staging/, intermediate/     | Cleaned, typed, enriched        |
 | Gold   | GOLD             | marts/                      | Business-ready tables and KPIs  |
+
+## Data lineage
+dbt lineage graph: two sources feed the staging models, which converge in
+`int_readings_enriched` and end in two marts.
+
+![dbt lineage graph](docs/img/lineage.png)
 
 ## Tech stack
 Snowflake · dbt · Kafka (Redpanda) · Snowpipe / Snowpipe Streaming ·
@@ -29,14 +64,103 @@ Azure Blob Storage · Python · Streamlit in Snowflake · GitHub Actions
 - Machine-to-plant assignment is a modelling decision (seed data), not real data
 
 ## How to run
-<!-- Prerequisites, setup, commands. Fill in as the project grows. -->
+Prerequisites: Docker Desktop, Python 3.12, a Snowflake account and an Azure
+storage account.
+
+1. **Python environment**
+   ```bash
+   python -m venv .venv
+   .venv\Scripts\activate          # Windows
+   pip install -r requirements.txt
+   copy .env.example .env          # then fill in your own values
+   ```
+2. **Snowflake objects.** Run the scripts in `infra/snowflake/` in order (01 to
+   10) and replace the placeholders (`<YOUR_SAS_TOKEN>`,
+   `<PASTE_PUBLIC_KEY_BODY>`, ...) with your own values. Private keys and
+   `profiles.yml` live outside the repo.
+3. **Dataset.** Download NASA C-MAPSS and put `train_FD001.txt` in
+   `data/cmapss/` (the `data/` folder is not versioned).
+4. **Kafka stack**
+   ```bash
+   cd ingestion
+   docker compose up -d
+   ```
+   Put the connector's private key in `ingestion/connect/secrets/` (not
+   versioned), then register the sink connector and check its status (use
+   `curl.exe` in PowerShell):
+   ```bash
+   curl -X POST -H "Content-Type: application/json" --data @connect/snowflake-sink.json http://localhost:8083/connectors
+   curl http://localhost:8083/connectors/snowflake-telemetry-sink/status
+   ```
+   The state should be `RUNNING`.
+5. **Stream readings**
+   ```bash
+   python ingestion/producer/producer.py --loop --rate 2
+   ```
+6. **Load weather**
+   ```bash
+   python ingestion/weather_loader/weather_loader.py --days 10 --upload
+   ```
+   Then, as `TELEMETRY_LOADER` with `TELEMETRY.BRONZE` as the current schema:
+   `ALTER PIPE WEATHER_PIPE REFRESH;`
+7. **Transform**
+   ```bash
+   cd dbt
+   dbt deps
+   dbt seed
+   dbt build
+   ```
+   `dbt docs generate` and `dbt docs serve` open the documentation and lineage.
+
+Producer unit tests: `pytest ingestion/producer`.
 
 ## Key design decisions
-See [docs/decisions](docs/decisions).
+Each major choice has its own record in [docs/decisions](docs/decisions).
+
+- **Medallion layers** ([001](docs/decisions/001-medallion.md)). Raw data stays
+  untouched in Bronze, so any transformation can be replayed.
+- **Two ingestion paths** ([002](docs/decisions/002-streaming.md)). The Kafka
+  connector with Snowpipe Streaming loads readings within seconds. Weather
+  files go through a Snowpipe triggered by the REST API.
+- **Key-pair authentication** for every service user, with no passwords.
+  Private keys and `profiles.yml` stay outside the repo.
+- **Reading identity.** Each reading is keyed by topic, partition and offset
+  (`reading_id`), because `machine_id` plus `cycle` repeats when the producer
+  loops over the dataset.
+- **Incremental windows.** `int_readings_windows` only processes new rows and
+  reads a 10-minute lookback so rolling means and deltas have context.
+- **Dev clone.** `TELEMETRY_DEV` is a zero-copy clone used to test changes
+  without touching the main database.
 
 ## Results
-<!-- Filled at the end: rows/day, end-to-end latency, dbt models/tests,
-     credits/day. -->
+| Metric | Value |
+|---|---|
+| Sustained ingestion | 2 rows/s (the producer rate), no growing lag. Maximum capacity not measured |
+| Kafka to connector lag | median 57 ms, p95 71 ms |
+| Age of the newest visible row | 3.5 to 7.0 s |
+| Connector paused for about 14 s | 0 rows lost, 0 duplicated |
+| dbt project | 6 models, 2 seeds, 36 tests |
+
+Measurement method and caveats are in [docs/metrics.md](docs/metrics.md).
 
 ## Limitations and next steps
-<!-- Be honest about what is simulated and what you would do in production. -->
+Limitations:
+- The data is simulated. C-MAPSS is replayed as a stream, and the assignment of
+  machines to plants and cities is a modelling decision. The weather does not
+  affect the engines.
+- Weather only exists for the days that were loaded, so older readings have
+  null weather and the `temperature_c` test is a warning on purpose.
+- Kafka Connect runs on a laptop while the account is in Azure Canada Central,
+  so the measured latency includes that distance. The figures come from a
+  single short run and are indicative, not a benchmark.
+- The weather loader does not call the pipe yet, so new files are loaded with
+  `ALTER PIPE ... REFRESH`. Snowpipe auto-ingest was blocked by tenant consent.
+- With the producer in loop mode, the first reading of each lap is compared
+  against the end of the previous lap.
+- The volume is small (about 100 machines and a few early cycles each), so
+  sensor drift is not very informative yet.
+
+Next steps: CI with GitHub Actions on the dev clone, a Dynamic Table with the
+latest state per machine, anomaly alerts, and a Streamlit app in Snowflake. In
+production I would also run Kafka Connect in the same cloud region, add an
+orchestrator, and keep secrets in a secrets manager.
