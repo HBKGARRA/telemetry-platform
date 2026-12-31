@@ -106,7 +106,6 @@ storage account.
 7. **Transform**
    ```bash
    cd dbt
-   dbt deps
    dbt seed
    dbt build
    ```

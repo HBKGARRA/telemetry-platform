@@ -230,6 +230,7 @@ __marimo__/
 
 # dbt
 profiles.yml
+!dbt/ci/profiles.yml
 target/
 dbt_packages/
 logs/
